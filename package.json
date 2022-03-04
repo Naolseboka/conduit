@@ -1,0 +1,23 @@
+{
+  "name": "conduit",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "build": "sh scripts/build-all.sh",
+    "build:packages": "npm run build --workspaces --if-present --workspace=packages/*",
+    "test": "jest",
+    "test:api": "npm run test:api --workspace=apps/api",
+    "test:integration": "npm run test:integration --workspace=apps/api",
+    "lint": "tsc --noEmit --project tsconfig.base.json",
+    "dev": "docker-compose up",
+    "db:migrate": "npm run db:migrate --workspace=apps/api",
+    "db:seed": "npm run db:seed --workspace=apps/api"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "jest": "^29.7.0",
+    "@types/node": "^20.11.0",
+    "ts-jest": "^29.1.2"
+  }
+}
