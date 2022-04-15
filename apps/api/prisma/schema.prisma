@@ -1,0 +1,276 @@
+// Conduit - Distributed Workflow & Data Processing Platform
+// Prisma Schema v1.8.0
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  path      String   @default("")
+  isActive  Boolean  @default(true)
+  parentId  String?
+  parent    Organization?  @relation("OrgHierarchy", fields: [parentId], references: [id])
+  children  Organization[] @relation("OrgHierarchy")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     User[]
+  workflows Workflow[]
+  runs      WorkflowRun[]
+  schedules Schedule[]
+  workers   Worker[]
+  auditLogs AuditLog[]
+  notifications Notification[]
+  metrics   Metric[]
+
+  @@index([parentId])
+  @@map("organizations")
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  name           String
+  role           String   @default("viewer")
+  passwordHash   String?
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  isActive       Boolean  @default(true)
+  lastLoginAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workflows Workflow[] @relation("WorkflowCreator")
+  auditLogs AuditLog[]
+  apiKeys   ApiKey[]
+
+  @@index([organizationId])
+  @@index([email])
+  @@map("users")
+}
+
+model Workflow {
+  id             String   @id @default(cuid())
+  name           String
+  slug           String
+  version        Int      @default(1)
+  definition     Json
+  status         String   @default("DRAFT")
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  createdById    String
+  createdBy      User     @relation("WorkflowCreator", fields: [createdById], references: [id])
+  tags           String[] @default([])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  runs      WorkflowRun[]
+  schedules Schedule[]
+
+  @@unique([slug, organizationId])
+  @@index([organizationId])
+  @@index([status])
+  @@index([createdById])
+  @@map("workflows")
+}
+
+model WorkflowRun {
+  id             String    @id @default(cuid())
+  workflowId     String
+  workflow       Workflow  @relation(fields: [workflowId], references: [id])
+  status         String    @default("PENDING")
+  startedAt      DateTime?
+  completedAt    DateTime?
+  failedAt       DateTime?
+  triggeredBy    String    @default("MANUAL")
+  retryCount     Int       @default(0)
+  parentRunId    String?
+  parentRun      WorkflowRun?  @relation("RunRetries", fields: [parentRunId], references: [id])
+  childRuns      WorkflowRun[] @relation("RunRetries")
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  priority       String    @default("NORMAL")
+  input          Json      @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stepRuns     StepRun[]
+  queueItems   QueueItem[]
+  notifications Notification[]
+
+  @@index([workflowId])
+  @@index([organizationId])
+  @@index([status])
+  @@index([startedAt])
+  @@map("workflow_runs")
+}
+
+model StepRun {
+  id         String    @id @default(cuid())
+  runId      String
+  run        WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  stepId     String
+  stepName   String
+  status     String    @default("PENDING")
+  startedAt  DateTime?
+  completedAt DateTime?
+  createdAt  DateTime  @default(now())
+  input      Json      @default("{}")
+  output     Json?
+  error      String?
+  workerId   String?
+  retryCount Int       @default(0)
+  updatedAt  DateTime  @updatedAt
+
+  @@index([runId])
+  @@index([workerId])
+  @@index([status])
+  @@map("step_runs")
+}
+
+model Schedule {
+  id             String    @id @default(cuid())
+  workflowId     String
+  workflow       Workflow  @relation(fields: [workflowId], references: [id])
+  cronExpression String
+  timezone       String    @default("UTC")
+  isActive       Boolean   @default(true)
+  nextRunAt      DateTime?
+  lastRunAt      DateTime?
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([workflowId])
+  @@index([organizationId])
+  @@index([isActive, nextRunAt])
+  @@map("schedules")
+}
+
+model Worker {
+  id               String   @id @default(cuid())
+  name             String
+  hostname         String
+  status           String   @default("OFFLINE")
+  lastHeartbeatAt  DateTime @default(now())
+  capabilities     Json     @default("{}")
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  queueItems QueueItem[]
+
+  @@index([organizationId])
+  @@index([status])
+  @@map("workers")
+}
+
+model QueueItem {
+  id            String    @id @default(cuid())
+  workflowRunId String
+  workflowRun   WorkflowRun @relation(fields: [workflowRunId], references: [id])
+  priority      Int       @default(5)
+  status        String    @default("queued")
+  enqueuedAt    DateTime  @default(now())
+  startedAt     DateTime?
+  workerId      String?
+  worker        Worker?   @relation(fields: [workerId], references: [id])
+
+  @@index([workflowRunId])
+  @@index([status])
+  @@index([priority])
+  @@map("queue_items")
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  eventType      String
+  resourceType   String
+  resourceId     String
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id])
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  metadata       Json     @default("{}")
+  ipAddress      String?
+  userAgent      String?
+
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([eventType])
+  @@index([userId])
+  @@index([resourceId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id             String    @id @default(cuid())
+  type           String
+  recipientId    String
+  runId          String?
+  run            WorkflowRun? @relation(fields: [runId], references: [id])
+  workflowId     String?
+  status         String    @default("PENDING")
+  channel        String    @default("email")
+  payload        Json      @default("{}")
+  sentAt         DateTime?
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([organizationId])
+  @@index([recipientId])
+  @@index([status])
+  @@map("notifications")
+}
+
+model Metric {
+  id             String   @id @default(cuid())
+  name           String
+  value          Float
+  labels         Json     @default("{}")
+  recordedAt     DateTime @default(now())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+  @@index([name, recordedAt])
+  @@map("metrics")
+}
+
+model ApiKey {
+  id             String    @id @default(cuid())
+  name           String
+  keyHash        String    @unique
+  userId         String
+  user           User      @relation(fields: [userId], references: [id])
+  organizationId String
+  lastUsedAt     DateTime?
+  expiresAt      DateTime?
+  isActive       Boolean   @default(true)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([organizationId])
+  @@map("api_keys")
+}
