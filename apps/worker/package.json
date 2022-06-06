@@ -1,0 +1,29 @@
+{
+  "name": "@conduit/worker",
+  "version": "1.8.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "ts-node-esm src/index.ts",
+    "start": "node dist/index.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@conduit/shared": "*",
+    "@conduit/domain": "*",
+    "@conduit/queue": "*",
+    "@conduit/notifications": "*",
+    "@conduit/audit": "*",
+    "@prisma/client": "^5.8.1",
+    "ioredis": "^5.3.2",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "prisma": "^5.8.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.3.3",
+    "vitest": "^1.2.0"
+  }
+}
