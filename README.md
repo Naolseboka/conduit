@@ -56,7 +56,7 @@ conduit/
 
 ```bash
 # Clone and install
-git clone <repo>
+git clone https://github.com/Naolseboka/conduit.git
 cd conduit
 npm install
 
@@ -133,4 +133,4 @@ Key ADRs:
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).
